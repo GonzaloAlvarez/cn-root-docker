@@ -105,14 +105,18 @@ groups:
           summary: "raidnas SNMP unreachable for 20m"
           description: "snmp-exporter scrape of raidnas (10.120.26.20:161) has failed for more than 20 minutes. Short gaps are expected while restic/offen jobs write to the NAS (its snmpd starves under load — 2026-11-15); a long one means DSM SNMP Service stopped, the NAS is down, or the cn-infra subnet route is broken."
 
+      # With the 50 s scrape timeout a walk that merely runs long during a
+      # backup window no longer fails — it shows up here instead, so the
+      # threshold sits well above the ~2 s idle walk and the window outlasts
+      # a restic run (cn-opencloud, Sunday 06:00, ~50 min on 2026-11-15).
       - alert: RaidnasScrapeDurationHigh
-        expr: scrape_duration_seconds{job="raidnas-snmp"} > 8
-        for: 5m
+        expr: scrape_duration_seconds{job="raidnas-snmp"} > 30
+        for: 60m
         labels:
           severity: warning
         annotations:
           summary: "raidnas SNMP scrape is slow"
-          description: "snmp-exporter scrape of raidnas is taking >{{ $value | printf \"%.1f\" }}s — likely subnet-route slowness or NAS overload."
+          description: "snmp-exporter scrape of raidnas has taken >{{ $value | printf \"%.1f\" }}s for an hour (normal is ~2 s; a backup window is ~50 min) — subnet-route slowness or a NAS that stays overloaded."
 
   - name: k8s-ingress
     rules:
