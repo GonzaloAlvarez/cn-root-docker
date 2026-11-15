@@ -308,6 +308,22 @@ pages:
           # tailnet is deregistered two minutes later, so this list IS the set of
           # reachable sessions. Consul shares the ts-infra namespace → loopback.
           # Dynamic by design: no bookmark/monitor row per instance.
+          # cn-devices — live power/SSH state from the exporter on kaiser,
+          # through traefik-lab → kaiser's traefik-lan (/devices.json is the
+          # unauthenticated read-only twin of /metrics).
+          - type: custom-api
+            title: Devices
+            cache: 30s
+            url: https://devices.lab.gn.al/devices.json
+            template: |
+              {{ if ne .Response.StatusCode 200 }}<p class="color-negative">exporter answered {{ .Response.StatusCode }}</p>
+              {{ else }}{{ $devs := .JSON.Array "devices" }}
+                {{ if eq (len $devs) 0 }}<p class="color-subdue">No devices.</p>
+                {{ else }}<ul class="list list-gap-10">{{ range $devs }}
+                  <li class="flex items-center gap-10">
+                    <span class="{{ if eq (.String "status") "online" }}color-positive{{ else if eq (.String "status") "pending" }}color-highlight{{ else }}color-negative{{ end }}">●</span>
+                    <a class="size-h4 color-highlight" href="https://devices.lab.gn.al">{{ .String "name" }}</a>
+                    <span class="color-subdue">{{ .String "status" }}{{ if ne (.String "ssh") "" }} · ssh {{ .String "ssh" }}{{ end }}</span></li>{{ end }}</ul>{{ end }}{{ end }}
           - type: custom-api
             title: Herdr sessions
             cache: 30s

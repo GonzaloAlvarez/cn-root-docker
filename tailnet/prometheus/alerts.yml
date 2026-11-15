@@ -11,7 +11,7 @@ groups:
           description: "Service {{ $labels.service_name }} has been in a critical state for more than 2 minutes."
 
       - alert: PrometheusTargetDown
-        expr: up == 0
+        expr: up{job!="raidnas-snmp"} == 0
         for: 2m
         labels:
           severity: critical
@@ -98,12 +98,12 @@ groups:
     rules:
       - alert: RaidnasUnreachable
         expr: up{job="raidnas-snmp"} == 0
-        for: 3m
+        for: 20m
         labels:
           severity: critical
         annotations:
-          summary: "raidnas SNMP unreachable"
-          description: "snmp-exporter scrape of raidnas (10.120.26.20:161) has failed for more than 3 minutes. Check DSM SNMP Service is enabled and the cn-infra subnet route is up."
+          summary: "raidnas SNMP unreachable for 20m"
+          description: "snmp-exporter scrape of raidnas (10.120.26.20:161) has failed for more than 20 minutes. Short gaps are expected while restic/offen jobs write to the NAS (its snmpd starves under load — 2026-11-15); a long one means DSM SNMP Service stopped, the NAS is down, or the cn-infra subnet route is broken."
 
       - alert: RaidnasScrapeDurationHigh
         expr: scrape_duration_seconds{job="raidnas-snmp"} > 8
