@@ -81,6 +81,16 @@ services:
     command:
       - "--entrypoints.websecure.address=:443"
       - "--entrypoints.traefik.address=:8888"
+      # Git over SSH for cn-gitlab: ssh://git@gitlab.lab.gn.al:2222 from the
+      # tailnet. Plain TCP passthrough to tailnet-proxy on the gitlab sidecar
+      # (tailnet/traefik/dynamic/gitlab-ssh.yml); GitLab's sshd authenticates
+      # by key. The Headscale ACL admits only the operator on tag:infra:2222,
+      # and this netns publishes nothing, so the port is not public.
+      - "--entrypoints.gitssh.address=:2222"
+      # Uploads that outlast Traefik's 60 s default, which covers the WHOLE
+      # request body: container image layers to registry.lab.gn.al and large
+      # `git push` over HTTPS.
+      - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=600s"
       # Trust X-Forwarded-* from the tailnet (100.64.0.0/10) so the
       # Authentik forward-auth middleware's hairpin (traefik-lab → its own
       # auth-lab router → neptune.lan) preserves the original Host header.

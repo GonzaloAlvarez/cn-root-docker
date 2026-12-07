@@ -54,6 +54,8 @@ pages:
                     url: https://accounts.fxa.lab.gn.al
                   - title: FreshRSS
                     url: https://freshrss.lab.gn.al
+                  - title: GitLab
+                    url: https://gitlab.lab.gn.al
                   - title: Home Assistant
                     url: https://ha.lab.gn.al
                   - title: LibreChat
@@ -283,6 +285,11 @@ pages:
               - title: OpenCloud
                 url: https://drive.lab.gn.al
                 check-url: https://drive.lab.gn.al/status.php
+              # cn-gitlab — GitLab on vulcan via the ts-gitlab sidecar. `/` 302s to
+              # the sign-in page; probe that page (200 without a session).
+              - title: GitLab
+                url: https://gitlab.lab.gn.al
+                check-url: https://gitlab.lab.gn.al/users/sign_in
               # cn-exercises — static exercises-dataset site (nginx on kaiser
               # via ts-exercises). `/` returns 200 unauth, no check-url needed.
               - title: Exercises

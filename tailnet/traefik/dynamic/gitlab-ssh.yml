@@ -1,0 +1,25 @@
+# cn-gitlab — git over SSH on the tailnet: ssh://git@gitlab.lab.gn.al:2222.
+#
+# *.lab.gn.al resolves to this VPS on the tailnet, so the canonical clone URL
+# lands here. traefik-lab's `gitssh` entrypoint (:2222, docker-compose.yml)
+# passes the TCP stream to tailnet-proxy in the gitlab sidecar's netns on
+# vulcan (gitlab.ts.gn.al:2222), which forwards to GitLab's sshd. SSH carries
+# no SNI, hence HostSNI(`*`): everything on this entrypoint goes to GitLab.
+# On the LAN the same name resolves to vulcan, whose own traefik-lan listens
+# on 2222, so one URL works on both sides and the host key is the same.
+#
+# Access: the Headscale ACL admits the operator only on tag:infra:2222
+# (headscale/acl.hujson); GitLab then authenticates by SSH key. The HTTP names
+# (gitlab/registry/pages.lab.gn.al) need no file here: the sidecar registers
+# them in Consul.
+tcp:
+  routers:
+    gitlab-ssh:
+      rule: "HostSNI(`*`)"
+      entryPoints: [gitssh]
+      service: gitlab-ssh
+  services:
+    gitlab-ssh:
+      loadBalancer:
+        servers:
+          - address: "gitlab.ts.gn.al:2222"

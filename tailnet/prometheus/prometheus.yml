@@ -225,6 +225,43 @@ scrape_configs:
           stack: cn-llmrouter
           app: litellm
 
+  # cn-gitlab (GitLab on vulcan, ts-gitlab sidecar). GitLab's bundled Prometheus
+  # is the local collector (its exporters listen on localhost inside the
+  # container); this plane federates a short allowlist from it through
+  # tailnet-proxy, whose :9090 routes only /federate. honor_labels keeps each
+  # series' original job (gitlab-rails, gitlab-workhorse, gitaly, postgres,
+  # redis, gitlab-runner, ...); host/stack are added because they are absent.
+  # The federated `up` series flap while GitLab restarts or upgrades, so
+  # alerts.yml excludes stack="cn-gitlab" from PrometheusTargetDown and
+  # watches them in the cn-gitlab group with a longer `for`.
+  - job_name: gitlab
+    scrape_interval: 60s
+    honor_labels: true
+    metrics_path: /federate
+    params:
+      "match[]":
+        - 'up'
+        - '{__name__=~"gitlab_runner_(jobs|concurrent|limit|version_info|errors_total)"}'
+        - '{__name__=~"puma_(workers|running_workers|queued_connections|active_connections|max_threads|pool_capacity)"}'
+        - '{__name__=~"sidekiq_(queue_size|running_jobs|concurrency)"}'
+        - '{__name__=~"pg_up|redis_up|gitlab_build_info|ci_stale_builds"}'
+    static_configs:
+      - targets: ["gitlab.ts.gn.al:9090"]
+        labels:
+          host: gitlab
+          stack: cn-gitlab
+
+  # cn-gitlab textfile metrics: github_mirror_* (mirror loop), gitlab_backup_*
+  # (scripts/backup.sh), gitlab_update_* (scripts/update-check.sh) and
+  # gitlab_restore_test_* — from the textfile-only node-exporter in the netns.
+  - job_name: gitlab-textfile
+    static_configs:
+      - targets: ["gitlab.ts.gn.al:9100"]
+        labels:
+          host: gitlab
+          stack: cn-gitlab
+          app: textfile
+
   # cn-paperless (Paperless-ngx on kaiser, ts-docs sidecar) — host metrics
   # from the node-exporter in the netns, Postgres via postgres-exporter, and
   # app metrics via hansmi/prometheus-paperless-exporter (REST API):
@@ -321,6 +358,10 @@ scrape_configs:
           - https://docs.lab.gn.al/api/
           # cn-opencloud — /status.php is unauthenticated JSON (200) through traefik-lab → ts-drive
           - https://drive.lab.gn.al/status.php
+          # cn-gitlab — the sign-in page (200) and the registry's /v2/ (401,
+          # valid for this module) through traefik-lab → tailnet-proxy → GitLab
+          - https://gitlab.lab.gn.al/users/sign_in
+          - https://registry.lab.gn.al/v2/
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

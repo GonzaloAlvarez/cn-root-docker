@@ -20,6 +20,11 @@
     { "action": "accept", "src": ["tag:svc"], "dst": ["tag:infra:8500"] },
     { "action": "accept", "src": ["tag:svc"], "dst": ["tag:infra:3100"] },
     { "action": "accept", "src": ["gonzaloab@gmail.com"], "dst": ["tag:svc:*"] },
+    // cn-gitlab: git over SSH at ssh://git@gitlab.lab.gn.al:2222. On the
+    // tailnet that name is infra-vps, where traefik-lab's `gitssh` entrypoint
+    // forwards the TCP stream to the gitlab sidecar (tag:svc, already reachable
+    // from tag:infra). Operator only; GitLab authenticates by SSH key.
+    { "action": "accept", "src": ["gonzaloab@gmail.com"], "dst": ["tag:infra:2222"] },
 
     // cn-llmrouter (kaiser, tag:svc) fronts the personal llama-servers. The
     // LAN is its primary path; these are the tailnet extras for the two boxes

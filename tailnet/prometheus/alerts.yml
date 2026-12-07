@@ -10,8 +10,10 @@ groups:
           summary: "Consul service {{ $labels.service_name }} is critical"
           description: "Service {{ $labels.service_name }} has been in a critical state for more than 2 minutes."
 
+      # stack="cn-gitlab" is excluded: its federated `up` series flap while
+      # GitLab restarts or upgrades; the cn-gitlab group watches them.
       - alert: PrometheusTargetDown
-        expr: up{job!="raidnas-snmp"} == 0
+        expr: up{job!="raidnas-snmp",stack!="cn-gitlab"} == 0
         for: 2m
         labels:
           severity: critical
@@ -274,6 +276,111 @@ groups:
         annotations:
           summary: "No OpenCloud backup metric has ever been scraped"
           description: "opencloud_backup_last_success_timestamp_seconds is absent for 10 days — the backup cron never completed on kaiser (resiliency.yml cron → scripts/backup.sh writes it into the node-exporter textfile dir)."
+
+  # ── cn-gitlab (GitLab on vulcan) ────────────────────────────────────────
+  # GitLab takes minutes to restart and longer to upgrade, so its own "down"
+  # rules wait 15 minutes; the tailnet probe (TailnetIngressProbeFailed, 5 m)
+  # is the fast signal and is expected to fire during an upgrade.
+  - name: cn-gitlab
+    rules:
+      - alert: GitLabDown
+        expr: up{stack="cn-gitlab",job=~"gitlab|gitlab-rails|gitlab-workhorse|gitaly|postgres|redis"} == 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GitLab is down ({{ $labels.job }})"
+          description: "{{ $labels.job }} has been down for 15 minutes on vulcan (job `gitlab` is the federation scrape itself: the sidecar or tailnet-proxy). `docker compose -p cn-gitlab ps`, `docker exec cn-gitlab-gitlab-1 gitlab-ctl status` and `gitlab-ctl tail` on vulcan. The reconciler does not restart GitLab by design."
+
+      - alert: GitLabRunnerOffline
+        expr: up{stack="cn-gitlab",job="gitlab-runner"} == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitLab runner is not answering"
+          description: "The gitlab-runner container on vulcan has not been scrapeable for 15 minutes: CI jobs will queue. `docker compose -p cn-gitlab ps gitlab-runner ci-docker`; ci-docker refuses to start when /srv/ci is not mounted."
+
+      - alert: GitLabTextfileExporterDown
+        expr: up{job="gitlab-textfile"} == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "cn-gitlab textfile metrics are not scrapeable"
+          description: "gitlab.ts.gn.al:9100 has been unreachable for 15 minutes — usually netns drift after a sidecar restart (ts-gitlab-watchdog heals it). The mirror, backup and update alerts are blind meanwhile."
+
+      - alert: GitLabMirrorStale
+        expr: time() - github_mirror_last_success_timestamp_seconds > 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitHub → GitLab mirror has not completed a clean run for over an hour"
+          description: "The mirror runs every 10 minutes. `docker logs --tail 50 cn-gitlab-github-mirror-1` on vulcan; github_mirror_last_run_status says why (1 repositories failed, 2 not configured, 3 an API was unreachable)."
+
+      - alert: GitLabMirrorNeverRan
+        expr: absent(github_mirror_last_success_timestamp_seconds)
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitHub → GitLab mirror has no successful run on record"
+          description: "No github_mirror_last_success_timestamp_seconds series for 2 hours: the mirror container is down, not configured (tokens.env), or the textfile exporter is not scraped."
+
+      - alert: GitLabMirrorFailures
+        expr: github_mirror_repos{state="failed"} > 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} repositories fail to mirror"
+          description: "The same repositories have failed for an hour. `docker logs cn-gitlab-github-mirror-1 | grep FAILED`; the error per repository is kept in data/mirror/state.json."
+
+      - alert: GitLabMirrorPublicOnly
+        expr: github_mirror_github_authenticated == 0
+        for: 3d
+        labels:
+          severity: warning
+        annotations:
+          summary: "The GitLab mirror has no GitHub token: private repositories are not mirrored"
+          description: "The mirror has run anonymously for 3 days. Create the read-only fine-grained GitHub token (cn-gitlab .env.example), set GITHUB_MIRROR_TOKEN in Kauket vulcan.cn_gitlab_env and re-run setup.sh."
+
+      - alert: GitLabMirrorTokenExpiring
+        expr: github_mirror_token_expiry_timestamp_seconds - time() < 30 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The mirror's {{ $labels.token }} token expires in less than 30 days"
+          description: "gitlab: `cn-gitlab/scripts/bootstrap.sh --rotate` on the Mac. github: create a new fine-grained token and update GITHUB_MIRROR_TOKEN."
+
+      - alert: GitLabBackupStale
+        expr: time() - gitlab_backup_last_success_timestamp_seconds > 36 * 3600
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitLab backup is older than 36 hours"
+          description: "cn-gitlab/scripts/backup.sh (02:00 daily via amun-docker cron) has not reported a successful gitlab-backup + backup-etc run. `sudo ./scripts/backup.sh` on vulcan shows the error."
+
+      - alert: GitLabBackupNeverRan
+        expr: absent(gitlab_backup_last_success_timestamp_seconds)
+        for: 2d
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitLab has no successful backup on record"
+          description: "No gitlab_backup_last_success_timestamp_seconds series for 2 days: the cron job is missing (`amun docker` installs /etc/cron.d/cn-gitlab-reconcile) or fails."
+
+      - alert: GitLabPatchAvailable
+        expr: gitlab_update_patch_available == 1
+        for: 3d
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitLab {{ $labels.latest }} is available (running {{ $labels.current }})"
+          description: "A newer patch release of the running minor has been on Docker Hub for 3 days; patch releases carry security fixes. GitLab is pinned and never touched by Watchtower: bump the tag in cn-gitlab/docker-compose.yml and run scripts/upgrade.sh (README \"Upgrading\")."
 
   # ── cn-llmrouter (LiteLLM gateway on kaiser) ────────────────────────────
   - name: cn-llmrouter
