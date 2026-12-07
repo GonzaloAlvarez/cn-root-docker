@@ -346,6 +346,18 @@ groups:
           summary: "The GitLab mirror has no GitHub token: private repositories are not mirrored"
           description: "The mirror has run anonymously for 3 days. Create the read-only fine-grained GitHub token (cn-gitlab .env.example), set GITHUB_MIRROR_TOKEN in Kauket vulcan.cn_gitlab_env and re-run setup.sh."
 
+      # The mirror groups are private: an account that is not their Owner sees
+      # no mirrored project. A name GitLab does not know is almost always a
+      # wrong name (OIDC accounts carry the Authentik username).
+      - alert: GitLabMirrorOwnerMissing
+        expr: github_mirror_group_owners_missing > 0
+        for: 6h
+        labels:
+          severity: warning
+        annotations:
+          summary: "MIRROR_GROUP_OWNERS names an account GitLab does not know"
+          description: "Nobody but the mirror bot can see the mirrored projects through that name. `./scripts/make-admin.sh` on vulcan lists the accounts; set MIRROR_GROUP_OWNERS in Kauket vulcan.cn_gitlab_env to the GitLab username (the Authentik username), `kauket get`, `./setup.sh`."
+
       - alert: GitLabMirrorTokenExpiring
         expr: github_mirror_token_expiry_timestamp_seconds - time() < 30 * 86400
         for: 1h
