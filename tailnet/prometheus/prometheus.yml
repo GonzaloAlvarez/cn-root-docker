@@ -234,6 +234,11 @@ scrape_configs:
   # The federated `up` series flap while GitLab restarts or upgrades, so
   # alerts.yml excludes stack="cn-gitlab" from PrometheusTargetDown and
   # watches them in the cn-gitlab group with a longer `for`.
+  # The allowlist is what the alerts and the "GitLab (cn-gitlab)" dashboard
+  # (cn-gitlab/grafana/build-dashboards.py) query, about 250 series in all. A
+  # dashboard panel needing another metric gets it added here; check its
+  # series count in GitLab's Prometheus first (http_requests_total and the
+  # gitlab_sli_* families run to hundreds or thousands).
   - job_name: gitlab
     scrape_interval: 60s
     honor_labels: true
@@ -241,10 +246,14 @@ scrape_configs:
     params:
       "match[]":
         - 'up'
-        - '{__name__=~"gitlab_runner_(jobs|concurrent|limit|version_info|errors_total)"}'
+        - '{__name__=~"gitlab_runner_(jobs|jobs_total|failed_jobs_total|job_duration_seconds_sum|job_duration_seconds_count|concurrent|limit|version_info|errors_total)"}'
         - '{__name__=~"puma_(workers|running_workers|queued_connections|active_connections|max_threads|pool_capacity)"}'
-        - '{__name__=~"sidekiq_(queue_size|running_jobs|concurrency)"}'
+        - '{__name__=~"sidekiq_(queue_size|queue_latency_seconds|running_jobs|concurrency|jobs_processed_total|jobs_failed_total)"}'
         - '{__name__=~"pg_up|redis_up|gitlab_build_info|ci_stale_builds"}'
+        - 'nginx_vts_server_requests_total'
+        - '{__name__=~"(ruby_)?process_(resident_memory_bytes|cpu_seconds_total)"}'
+        - '{__name__=~"pg_database_size_bytes|pg_stat_database_numbackends|redis_memory_used_bytes|redis_connected_clients"}'
+        - 'gitlab_database_rows{query_name=~"projects|users|namespaces|container_repositories"}'
     static_configs:
       - targets: ["gitlab.ts.gn.al:9090"]
         labels:
