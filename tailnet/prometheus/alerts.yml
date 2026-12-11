@@ -580,3 +580,98 @@ groups:
         annotations:
           summary: "agent tunnel reconnecting constantly"
           description: ">30 accepted agent logins in 15m — a flapping tunnel (autossh without -M 0, ExitOnForwardFailure loops) or many clients. Harmless for the VPS but noisy; check the client."
+
+  # ── cn-alerts (Keep console + HolmesGPT triage on kaiser; job triage) ─────
+  # Every rule carries agent: none — the agent never investigates its own
+  # plumbing. Watchdog is the plane heartbeat the relay watches; KeepDown and
+  # KeepWebhookFailing are the dead-man's switch that keeps e-mailing (this
+  # plane survives a kaiser outage) when Keep is unreachable.
+  - name: cn-alerts
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: info
+          agent: none
+        annotations:
+          summary: "vps plane heartbeat (always firing)"
+          description: "Always-firing heartbeat from the VPS Prometheus → Alertmanager → Keep path. The cn-alerts relay mails when it stops arriving for 15 minutes. Nothing to do when you see it in Keep."
+
+      - alert: KeepWebhookFailing
+        expr: increase(alertmanager_notifications_failed_total{integration="webhook"}[10m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+          agent: none
+        annotations:
+          summary: "VPS Alertmanager cannot deliver to Keep"
+          description: "The VPS Alertmanager's webhook to https://alerts.lab.gn.al/v2 has been failing for 10 minutes. Alerts still reach e-mail. Check `docker logs cloudnet-alertmanager-1 --tail=20` on the VPS (401 = key mismatch between vps.cn_root_docker_env KEEP_WEBHOOK_KEY and kaiser.cn_alerts_env KEEP_KEY_AM_VPS) and the stack on kaiser (`docker compose -p cn-alerts ps`)."
+
+      - alert: KeepDown
+        expr: probe_success{job="blackbox-tailnet-http", instance="https://alerts.lab.gn.al/v2/healthcheck"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          agent: none
+        annotations:
+          summary: "Keep (alerts.lab.gn.al) is down"
+          description: "The Keep backend health check through traefik-lab → ts-alerts has failed for 5 minutes: kaiser is down, the ts-alerts sidecar is down, or Keep itself. The console and the triage agent are unavailable; e-mail from both Alertmanagers continues. On kaiser: `docker compose -p cn-alerts ps`, `docker logs cn-alerts-keep-backend-1 --tail=50`."
+
+      - alert: TriageRelayDown
+        expr: up{job="triage"} == 0
+        for: 5m
+        labels:
+          severity: warning
+          agent: none
+        annotations:
+          summary: "cn-alerts triage relay metrics scrape failing"
+          description: "alerts.ts.gn.al:8090/metrics unreachable for 5 minutes — the relay crashed or ts-alerts netns drift (the watchdog self-heals in ~30 s). No alert is investigated meanwhile; Keep keeps queueing workflow runs. On kaiser: `docker logs cn-alerts-triage-1 --tail=50`."
+
+      - alert: HolmesDown
+        expr: triage_holmes_up == 0
+        for: 10m
+        labels:
+          severity: warning
+          agent: none
+        annotations:
+          summary: "HolmesGPT is not answering the relay"
+          description: "The relay's health probe of HolmesGPT (127.0.0.1:5050/healthz inside the ts-alerts netns) has failed for 10 minutes. Investigations fail until it is back: `docker logs cn-alerts-holmes-1 --tail=50` on kaiser."
+
+      - alert: TriageFailures
+        expr: increase(triage_runs_total{result="error"}[1h]) >= 3
+        labels:
+          severity: warning
+          agent: none
+        annotations:
+          summary: "cn-alerts: investigations keep failing"
+          description: "Three or more investigations errored in the last hour (Holmes timeouts, router errors, bad verdict JSON). Read the latest transcript under data/triage/runs/ on kaiser and `docker logs cn-alerts-holmes-1 --tail=100`."
+
+      - alert: TriageDeferredLong
+        expr: triage_deferred > 0
+        for: 6h
+        labels:
+          severity: info
+          agent: none
+        annotations:
+          summary: "cn-alerts: alerts waiting for minerva for 6h"
+          description: "{{ $value }} firing alert(s) have been waiting for minerva (the only model the agent may use) for six hours. Wake minerva (`tmux new -d -s llm \"$HOME/bin/localllm serve\"`) or triage them yourself; the relay abandons them after 12 h."
+
+      - alert: TriageWatchdogSilent
+        expr: triage_watchdog_age_seconds > 900
+        for: 5m
+        labels:
+          severity: warning
+          agent: none
+        annotations:
+          summary: "No Watchdog from plane {{ $labels.plane }} in 15 min"
+          description: "Keep (and therefore the relay) stopped receiving the always-firing Watchdog alert from the {{ $labels.plane }} plane: that plane's Prometheus, Alertmanager or its webhook to Keep is broken. The relay also e-mails this directly."
+
+      - alert: CnAlertsReleaseAvailable
+        expr: cn_alerts_release_available == 1
+        for: 24h
+        labels:
+          severity: info
+          agent: none
+        annotations:
+          summary: "cn-alerts: newer {{ $labels.component }} release ({{ $labels.latest }} > pinned {{ $labels.current }})"
+          description: "The pinned {{ $labels.component }} image is behind upstream. Bump deliberately per cn-alerts/README.md (dump first for Keep; scripts/smoke.sh after)."

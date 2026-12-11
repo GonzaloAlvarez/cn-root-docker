@@ -79,7 +79,29 @@ envsubst '${LAB_DOMAIN}' \
   < tailnet/consul/vps-services.json.tmpl > tailnet/consul/vps-services.json
 
 mkdir -p tailnet/alertmanager
-envsubst '${SMTP_HOST} ${SMTP_PORT} ${SMTP_FROM} ${SMTP_USERNAME} ${SMTP_PASSWORD} ${ALERT_EMAIL}' \
+# cn-alerts (Keep) webhook — only when the keys are present (see the template).
+# The VPS Alertmanager resolves alerts.lab.gn.al through MagicDNS to traefik-lab
+# (LE certificate), so no CA is needed here.
+if [ -n "${KEEP_WEBHOOK_URL:-}" ] && [ -n "${KEEP_WEBHOOK_KEY:-}" ]; then
+  export KEEP_ROUTE_BLOCK="    - receiver: keep
+      matchers: ['alertname=~\".+\"']
+      group_by: ['alertname', 'host']
+      group_wait: 15s
+      group_interval: 1m
+      repeat_interval: 1h"
+  export KEEP_RECEIVER_BLOCK="  - name: keep
+    webhook_configs:
+      - url: '${KEEP_WEBHOOK_URL}'
+        send_resolved: true
+        max_alerts: 0
+        http_config:
+          basic_auth:
+            username: api_key
+            password: '${KEEP_WEBHOOK_KEY}'"
+else
+  export KEEP_ROUTE_BLOCK="" KEEP_RECEIVER_BLOCK=""
+fi
+envsubst '${SMTP_HOST} ${SMTP_PORT} ${SMTP_FROM} ${SMTP_USERNAME} ${SMTP_PASSWORD} ${ALERT_EMAIL} ${KEEP_ROUTE_BLOCK} ${KEEP_RECEIVER_BLOCK}' \
   < tailnet/alertmanager/alertmanager.yml.tmpl > tailnet/alertmanager/alertmanager.yml
 
 # snmp_exporter does NOT interpolate env vars inside its config; bake the

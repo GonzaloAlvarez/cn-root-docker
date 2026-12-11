@@ -5,7 +5,8 @@
     "tag:k8s-router": ["gonzaloab@gmail.com"],
     "tag:exit":       ["admin@", "gonzaloab@gmail.com"],
     "tag:vpn-client": ["gonzaloab@gmail.com"],
-    "tag:devbox":     ["gonzaloab@gmail.com"]
+    "tag:devbox":     ["gonzaloab@gmail.com"],
+    "tag:triage":     ["gonzaloab@gmail.com"]
   },
 
   // Named hosts for narrow rules (tailnet IPs are stable per node).
@@ -19,6 +20,10 @@
     { "action": "accept", "src": ["tag:infra"], "dst": ["tag:svc:*"] },
     { "action": "accept", "src": ["tag:svc"], "dst": ["tag:infra:8500"] },
     { "action": "accept", "src": ["tag:svc"], "dst": ["tag:infra:3100"] },
+    // cn-alerts (kaiser; node `alerts` carries tag:svc AND tag:triage): the
+    // triage agent reads the VPS plane's Prometheus directly over the tailnet
+    // (Loki 3100 is covered by the tag:svc rule above). Single purpose, one port.
+    { "action": "accept", "src": ["tag:triage"], "dst": ["tag:infra:9090"] },
     { "action": "accept", "src": ["gonzaloab@gmail.com"], "dst": ["tag:svc:*"] },
     // cn-gitlab: git over SSH at ssh://git@gitlab.lab.gn.al:2222. On the
     // tailnet that name is infra-vps, where traefik-lab's `gitssh` entrypoint

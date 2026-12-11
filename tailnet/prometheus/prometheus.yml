@@ -1,5 +1,8 @@
 global:
   scrape_interval: 15s
+  external_labels:
+    # which monitoring plane raised an alert (Keep field; cn-alerts triage routes by it)
+    plane: vps
 
 alerting:
   alertmanagers:
@@ -225,6 +228,18 @@ scrape_configs:
           stack: cn-llmrouter
           app: litellm
 
+  # cn-alerts (Keep console + HolmesGPT + triage relay on kaiser, ts-alerts
+  # sidecar). The relay's /metrics carries its own triage_* series, the
+  # release-check textfile and Keep's own metrics proxied with a noc key, so
+  # one unauthenticated target covers the stack.
+  - job_name: triage
+    static_configs:
+      - targets: ["alerts.ts.gn.al:8090"]
+        labels:
+          host: alerts
+          stack: cn-alerts
+          app: triage
+
   # cn-gitlab (GitLab on vulcan, ts-gitlab sidecar). GitLab's bundled Prometheus
   # is the local collector (its exporters listen on localhost inside the
   # container); this plane federates a short allowlist from it through
@@ -362,6 +377,8 @@ scrape_configs:
           - https://nvr.lab.gn.al/api/version
           # cn-llmrouter — LiteLLM liveliness (unauthenticated; the router has no key)
           - https://llmrouter.lab.gn.al/health/liveliness
+          # cn-alerts — Keep backend health (unauthenticated) through traefik-lab /v2 → ts-alerts
+          - https://alerts.lab.gn.al/v2/healthcheck
           # cn-paperless — /api/ answers 401 unauthenticated (valid for this
           # module) through the full traefik-lab → ts-docs path.
           - https://docs.lab.gn.al/api/

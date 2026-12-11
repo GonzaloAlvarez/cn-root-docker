@@ -124,6 +124,8 @@ pages:
               - title: Infra
                 color: 280 70 50
                 links:
+                  - title: Alerts (Keep)
+                    url: https://alerts.lab.gn.al
                   - title: Alertmanager
                     url: https://alertmanager.lab.gn.al
                   - title: Consul
@@ -299,6 +301,11 @@ pages:
               - title: LLM Router
                 url: https://llmrouter.lab.gn.al/v1/models
                 check-url: https://llmrouter.lab.gn.al/health/liveliness
+              # cn-alerts — Keep console on kaiser via ts-alerts; the backend health
+              # is unauthenticated under /v2 (the UI root 302s to Authentik OIDC).
+              - title: Alerts (Keep)
+                url: https://alerts.lab.gn.al
+                check-url: https://alerts.lab.gn.al/v2/healthcheck
               # raidnas — DSM 7.2.1 on 10.120.26.20:5000 (subnet-routed via
               # infra-exit). Default probe: `/` returns 200 (DSM login HTML).
               - title: raidnas

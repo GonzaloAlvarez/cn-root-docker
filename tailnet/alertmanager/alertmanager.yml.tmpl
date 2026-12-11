@@ -10,9 +10,20 @@ route:
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
+  routes:
+    # e-mail first, then (continue) the cn-alerts Keep webhook — phase 1 runs
+    # both in parallel; phase 1b makes `keep` the default and keeps e-mail only
+    # for KeepWebhookFailing|KeepDown. The keep route/receiver are rendered by
+    # setup.sh only when KEEP_WEBHOOK_URL/KEY are set (Alertmanager refuses an
+    # empty webhook URL, so a .env without them keeps today's behaviour).
+    - receiver: email
+      matchers: ['alertname=~".+"']
+      continue: true
+${KEEP_ROUTE_BLOCK}
 
 receivers:
   - name: email
     email_configs:
       - to: '${ALERT_EMAIL}'
         send_resolved: true
+${KEEP_RECEIVER_BLOCK}
