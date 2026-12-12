@@ -98,10 +98,17 @@ if [ -n "${KEEP_WEBHOOK_URL:-}" ] && [ -n "${KEEP_WEBHOOK_KEY:-}" ]; then
           basic_auth:
             username: api_key
             password: '${KEEP_WEBHOOK_KEY}'"
+  export WATCHDOG_ROUTE_BLOCK="    - receiver: keep
+      matchers: ['alertname=\"Watchdog\"']
+      group_wait: 15s
+      group_interval: 1m
+      repeat_interval: 10m"
 else
   export KEEP_ROUTE_BLOCK="" KEEP_RECEIVER_BLOCK=""
+  export WATCHDOG_ROUTE_BLOCK="    - receiver: 'null'
+      matchers: ['alertname=\"Watchdog\"']"
 fi
-envsubst '${SMTP_HOST} ${SMTP_PORT} ${SMTP_FROM} ${SMTP_USERNAME} ${SMTP_PASSWORD} ${ALERT_EMAIL} ${KEEP_ROUTE_BLOCK} ${KEEP_RECEIVER_BLOCK}' \
+envsubst '${SMTP_HOST} ${SMTP_PORT} ${SMTP_FROM} ${SMTP_USERNAME} ${SMTP_PASSWORD} ${ALERT_EMAIL} ${KEEP_ROUTE_BLOCK} ${KEEP_RECEIVER_BLOCK} ${WATCHDOG_ROUTE_BLOCK}' \
   < tailnet/alertmanager/alertmanager.yml.tmpl > tailnet/alertmanager/alertmanager.yml
 
 # snmp_exporter does NOT interpolate env vars inside its config; bake the
