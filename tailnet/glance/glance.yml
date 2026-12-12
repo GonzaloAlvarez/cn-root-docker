@@ -410,6 +410,39 @@ pages:
                 {{ end }}
               {{ end }}
 
+          # cn-opencode — OpenCode servers on operator machines (web UI + phone app).
+          # Same mechanism as "Herdr sessions": every instance registers itself in
+          # Consul as `opencode-<name>` with the tag `opencode` and an HTTP check on
+          # `/`. An instance registers only while its OpenCode server answers and is
+          # deregistered two minutes after it stops, so this list IS the set of
+          # connections that can be used right now.
+          - type: custom-api
+            title: OpenCode connections
+            cache: 30s
+            url: http://127.0.0.1:8500/v1/health/state/any
+            parameters:
+              filter: ServiceTags contains "opencode"
+            template: |
+              {{ if ne .Response.StatusCode 200 }}
+                <p class="color-negative">Consul answered {{ .Response.StatusCode }}</p>
+              {{ else }}
+                {{ $checks := .JSON.Array "" }}
+                {{ if eq (len $checks) 0 }}
+                  <p class="color-subdue">No OpenCode server is registered.</p>
+                {{ else }}
+                  <ul class="list list-gap-10">
+                  {{ range $checks }}
+                    {{ $name := .String "ServiceName" | trimPrefix "opencode-" }}
+                    <li class="flex items-center gap-10">
+                      <span class="{{ if eq (.String "Status") "passing" }}color-positive{{ else }}color-negative{{ end }}">●</span>
+                      <a class="size-h4 color-highlight" href="https://{{ $name }}.lab.gn.al" target="_blank" rel="noreferrer">{{ $name }}</a>
+                      <span class="color-subdue">{{ .String "Status" }}</span>
+                    </li>
+                  {{ end }}
+                  </ul>
+                {{ end }}
+              {{ end }}
+
           - type: videos
             channels:
               - UCNUzWfHUP_iXZ1GMHz8gBgw  # @ryukahr
