@@ -42,20 +42,14 @@ pages:
               - title: Apps
                 color: 200 70 50
                 links:
-                  - title: Authentik
-                    url: https://auth.lab.gn.al
                   - title: Exercises
                     url: https://exercises.lab.gn.al
-                  - title: LLM Router
-                    url: https://llmrouter.lab.gn.al/v1/models
                   - title: Filebrowser
                     url: https://filemanager.lab.gn.al
                   - title: Firefox Sync
                     url: https://accounts.fxa.lab.gn.al
                   - title: FreshRSS
                     url: https://freshrss.lab.gn.al
-                  - title: GitLab
-                    url: https://gitlab.lab.gn.al
                   - title: Home Assistant
                     url: https://ha.lab.gn.al
                   - title: LibreChat
@@ -121,25 +115,44 @@ pages:
                   - title: Shelfmark
                     url: https://shelfmark.lab.gn.al
 
-              - title: Infra
+              - title: Observability
                 color: 280 70 50
                 links:
                   - title: Alerts (Keep)
                     url: https://alerts.lab.gn.al
-                  - title: Alertmanager
-                    url: https://alertmanager.lab.gn.al
-                  - title: Consul
-                    url: https://consul.lab.gn.al/ui/
-                  - title: Devices
-                    url: https://devices.lab.gn.al
                   - title: Grafana
                     url: https://grafana.lab.gn.al
-                  - title: Portainer
-                    url: https://portainer.lab.gn.al
                   - title: Prometheus
                     url: https://prometheus.lab.gn.al
+                  - title: Alertmanager
+                    url: https://alertmanager.lab.gn.al
+                  - title: Portainer
+                    url: https://portainer.lab.gn.al
+
+              - title: Development
+                color: 45 70 50
+                links:
+                  - title: GitLab
+                    url: https://gitlab.lab.gn.al
+
+              # LAN-only entries (Cockpit, pfSense) need the exit-LAN mode or the LAN itself.
+              - title: Infra
+                color: 120 55 45
+                links:
+                  - title: Authentik
+                    url: https://auth.lab.gn.al
+                  - title: LLM Router
+                    url: https://llmrouter.lab.gn.al/v1/models
+                  - title: Cockpit (vulcan)
+                    url: https://system.vulcan.lan
+                  - title: pfSense
+                    url: https://router.lan
+                  - title: Consul
+                    url: https://consul.lab.gn.al/ui/
                   - title: Traefik
                     url: https://traefik.lab.gn.al/dashboard/
+                  - title: Devices
+                    url: https://devices.lab.gn.al
 
           - type: group
             widgets:
