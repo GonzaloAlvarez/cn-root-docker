@@ -88,7 +88,7 @@ if [ -n "${KEEP_WEBHOOK_URL:-}" ] && [ -n "${KEEP_WEBHOOK_KEY:-}" ]; then
       group_by: ['alertname', 'host']
       group_wait: 15s
       group_interval: 1m
-      repeat_interval: 1h"
+      repeat_interval: 10m"
   export KEEP_RECEIVER_BLOCK="  - name: keep
     webhook_configs:
       - url: '${KEEP_WEBHOOK_URL}'

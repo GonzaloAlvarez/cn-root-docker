@@ -657,13 +657,13 @@ groups:
           description: "{{ $value }} firing alert(s) have been waiting for minerva (the only model the agent may use) for six hours. Wake minerva (`tmux new -d -s llm \"$HOME/bin/localllm serve\"`) or triage them yourself; the relay abandons them after 12 h."
 
       - alert: TriageWatchdogSilent
-        expr: triage_watchdog_age_seconds > 900
+        expr: triage_watchdog_age_seconds > 1500
         for: 5m
         labels:
           severity: warning
           agent: none
         annotations:
-          summary: "No Watchdog from plane {{ $labels.plane }} in 15 min"
+          summary: "No Watchdog from plane {{ $labels.plane }} in 25 min"
           description: "Keep (and therefore the relay) stopped receiving the always-firing Watchdog alert from the {{ $labels.plane }} plane: that plane's Prometheus, Alertmanager or its webhook to Keep is broken. The relay also e-mails this directly."
 
       - alert: CnAlertsReleaseAvailable
