@@ -607,15 +607,19 @@ groups:
           summary: "VPS Alertmanager cannot deliver to Keep"
           description: "The VPS Alertmanager's webhook to https://alerts.lab.gn.al/v2 has been failing for 10 minutes. Alerts still reach e-mail. Check `docker logs cloudnet-alertmanager-1 --tail=20` on the VPS (401 = key mismatch between vps.cn_root_docker_env KEEP_WEBHOOK_KEY and kaiser.cn_alerts_env KEEP_KEY_AM_VPS) and the stack on kaiser (`docker compose -p cn-alerts ps`)."
 
+      # Two probes, because Keep is two Consul services: /v2/healthcheck is the
+      # backend (intake, API, the agent's write-back), /signin is the UI (the
+      # console a person opens). Until 2026-12-14 only the backend was probed
+      # and the console was a 404 on the tailnet for three days unnoticed.
       - alert: KeepDown
-        expr: probe_success{job="blackbox-tailnet-http", instance="https://alerts.lab.gn.al/v2/healthcheck"} == 0
+        expr: probe_success{job="blackbox-tailnet-http", instance=~"https://alerts\\.lab\\.gn\\.al/(v2/healthcheck|signin)"} == 0
         for: 5m
         labels:
           severity: critical
           agent: none
         annotations:
-          summary: "Keep (alerts.lab.gn.al) is down"
-          description: "The Keep backend health check through traefik-lab → ts-alerts has failed for 5 minutes: kaiser is down, the ts-alerts sidecar is down, or Keep itself. The console and the triage agent are unavailable; e-mail from both Alertmanagers continues. On kaiser: `docker compose -p cn-alerts ps`, `docker logs cn-alerts-keep-backend-1 --tail=50`."
+          summary: "Keep is down on the tailnet: {{ $labels.instance }}"
+          description: "{{ $labels.instance }} through traefik-lab → ts-alerts has failed for 5 minutes. Both probes failing: kaiser is down or the ts-alerts sidecar is down. Only `/v2/healthcheck`: the Keep backend; intake and the triage agent are unavailable, e-mail from both Alertmanagers continues (`docker logs cn-alerts-keep-backend-1 --tail=50`). Only `/signin`: the UI; alerts still arrive but the console answers 404 on the tailnet because Consul dropped the `alerts` service (`docker exec cloudnet-consul-1 wget -qO- http://127.0.0.1:8500/v1/health/checks/alerts` on the VPS; the UI must listen on 0.0.0.0:3000 inside the ts-alerts netns). On kaiser: `docker compose -p cn-alerts ps`, `~/cn-alerts/scripts/smoke.sh health`."
 
       - alert: TriageRelayDown
         expr: up{job="triage"} == 0

@@ -379,6 +379,12 @@ scrape_configs:
           - https://llmrouter.lab.gn.al/health/liveliness
           # cn-alerts — Keep backend health (unauthenticated) through traefik-lab /v2 → ts-alerts
           - https://alerts.lab.gn.al/v2/healthcheck
+          # cn-alerts — the console itself: the UI is another Consul service,
+          # container and port (keep-frontend :3000), so the backend probe stays
+          # green when only the UI is down; the name then falls through to the
+          # catch-all route and answers 404, which this module counts as down.
+          # /signin answers 200 without a session.
+          - https://alerts.lab.gn.al/signin
           # cn-paperless — /api/ answers 401 unauthenticated (valid for this
           # module) through the full traefik-lab → ts-docs path.
           - https://docs.lab.gn.al/api/
