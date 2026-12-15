@@ -715,7 +715,7 @@ groups:
         labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
         annotations:
           summary: "droidVNC-NG on the phone is not serving its web client"
-          description: "The watchdog's request for the noVNC page has failed for 20 minutes. `phone-vnc restart` on the phone starts the server through the app's intent interface. Never probe ports 5800/5900 with a connect-and-drop check: the app's server goes silent after one."
+          description: "The watchdog's request for the noVNC page has failed for 20 minutes. `phone-vnc restart` on the phone starts the server through the app's intent interface. If the port accepts and nothing answers, OxygenOS has frozen the app (screen off): `phone-ui wake` thaws it, and 'Allow background activity' must be on for droidVNC-NG (App info, Battery usage)."
       - alert: PhoneVncInputOff
         expr: phone_service_up{service="vnc_input"} == 0
         for: 15m
