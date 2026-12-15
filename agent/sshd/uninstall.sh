@@ -45,7 +45,13 @@ if id "$ACCOUNT" >/dev/null 2>&1 && pkill -u "$ACCOUNT" 2>/dev/null; then chg "k
 BEFORE=$(sshd_effective "$OPERATOR")
 CHANGED=0
 NEW_CONFIG=$(mktemp); trap 'rm -f "$NEW_CONFIG"' EXIT
-if grep -qxF "$FENCE_BEGIN" "$SSHD_CONFIG"; then
+# The fenced Include is shared: phone-tunnel/sshd keeps its own drop-in in the same
+# directory. Removing the fence while another drop-in is there would silently
+# switch that block off, so it stays until this is the last one.
+OTHER_DROPINS=$(find "$MATCH_DIR" -maxdepth 1 -name '*.conf' ! -name "$(basename "$DROPIN_DST")" 2>/dev/null | head -1)
+if [[ -n "$OTHER_DROPINS" ]]; then
+  ok "include fence kept: another drop-in still relies on it (${OTHER_DROPINS})"
+elif grep -qxF "$FENCE_BEGIN" "$SSHD_CONFIG"; then
   sed "/^$(printf '%s' "$FENCE_BEGIN" | sed 's/[][\\.*^$/]/\\&/g')\$/,/^$(printf '%s' "$FENCE_END" | sed 's/[][\\.*^$/]/\\&/g')\$/d" "$SSHD_CONFIG" >"$NEW_CONFIG"
   # drop the blank line the installer added before the fence, if it is now trailing
   sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$NEW_CONFIG"
