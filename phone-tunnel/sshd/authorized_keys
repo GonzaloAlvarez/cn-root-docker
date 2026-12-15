@@ -4,3 +4,4 @@
 #   restrict,port-forwarding,permitlisten="127.0.0.1:28022"
 # The private half is generated on the phone by cn-sms-service/phone/setup.sh
 # and never leaves it.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGs4xjyu+dWfOVHPLelfJLtgTudI5Ue4EeB2w1vTINWU client=oneplus-7t
