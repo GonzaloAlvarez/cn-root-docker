@@ -18,6 +18,8 @@ Docker Compose stack for the VPS control plane. Runs on an EC2 instance provisio
 | `sms-backup` | Nightly online SQLite backup of the SMS archive (7 generations, `state/sms/backups`) |
 | `sms-offsite` | Weekly offen tarball of the SMS backups → S3 + raidnas WebDAV |
 | `agent-api-gw` | Forwarding-only API gateway for external agents (`agent/`): reachable only via the `agent` sshd pinhole → `127.0.0.1:8093`; allowlists Outline read/write methods for the private `Memories` collection |
+| `tailnet-peer-exporter` | How selected tailnet nodes look from here (`tailnet/tailnet-peer-exporter/`, `:9102` in the `ts-infra` netns, job `tailnet-peers`): Headscale online/last seen, the WireGuard session (direct or relayed, public endpoint, bytes, handshake) and a `tailscale ping`. Built for the SMS phone ([cn-sms-service/phone](https://github.com/GonzaloAlvarez/cn-sms-service/tree/main/phone)); add a node with `NODES` |
+| `phonetunnel` sshd account (not a container) | The SMS phone's second door (`phone-tunnel/`): the phone keeps an outbound ssh to this account, which can only listen on `127.0.0.1:28022` and have it forwarded to the phone's sshd. Install or change with `sudo phone-tunnel/sshd/install.sh` (same safety net as the `agent` pinhole, whose `Include` it relies on); rehearse in a kora VM with `phone-tunnel/sshd/rehearse.sh` |
 
 ## Configuration
 
