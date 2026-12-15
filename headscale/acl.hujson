@@ -12,7 +12,8 @@
   // Named hosts for narrow rules (tailnet IPs are stable per node).
   "hosts": {
     "klaus":       "100.64.0.37/32",
-    "travelblock": "100.64.0.44/32"
+    "travelblock": "100.64.0.44/32",
+    "oneplus7t":   "100.64.0.33/32"
   },
 
   "acls": [
@@ -59,6 +60,11 @@
     // registrations from the Mac) on the Android phone — widen deliberately
     // if more device-to-device ports are ever needed.
     { "action": "accept", "src": ["gonzaloab@gmail.com"], "dst": ["gonzaloab@gmail.com:8022,8080"] },
+    // VNC (:5900) to the OnePlus 7T only (node `oneplus-7t`). Deliberately a
+    // named host and not another port on the same-user rule above: 5900 is
+    // also macOS Screen Sharing, and that must stay closed between the Macs.
+    // The VNC server's own password is the credential.
+    { "action": "accept", "src": ["gonzaloab@gmail.com"], "dst": ["oneplus7t:5900"] },
 
     // When a tailnet client selects an exit node from tag:exit, the exit-node
     // itself originates the outbound connection on behalf of the requester.
