@@ -468,6 +468,27 @@ scrape_configs:
           stack: cloudnet
           app: sms-archive
 
+  # The SMS phone itself (cn-sms-service/phone): an untagged operator node, so
+  # the ACL carries a single rule tag:infra -> oneplus7t:9108. The exporter
+  # listens on the tailnet address only and caches its values; 30s is plenty.
+  # stack=cn-phone keeps it out of PrometheusTargetDown: a phone on home Wi-Fi
+  # blips, and the cn-phone alert group judges it from the VPS side instead.
+  - job_name: phone
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["oneplus-7t.ts.gn.al:9108"]
+        labels: { host: oneplus-7t, stack: cn-phone, app: phone-exporter }
+
+  # tailnet-peer-exporter (this VPS, ts-infra netns): the tailnet's view of the
+  # phone. Keeps answering when the phone is unreachable.
+  - job_name: tailnet-peers
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["127.0.0.1:9102"]
+        labels:
+          stack: cloudnet
+          app: tailnet-peer-exporter
+
   # promtail's own metrics (same netns). Carries the agent_* counters that
   # promtail derives from the agent-api-gw access log and the sshd journal
   # (tailnet/promtail/promtail.yml pipeline_stages) — no Loki ruler needed.

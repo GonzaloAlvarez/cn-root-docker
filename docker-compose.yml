@@ -381,6 +381,25 @@ services:
       - headscale
     restart: unless-stopped
 
+  # tailnet-peer-exporter: how selected tailnet nodes look from here (Headscale
+  # online/last seen, the ts-infra node's WireGuard session, a tailscale ping)
+  # on 127.0.0.1:9102 inside ts-infra's netns, job `tailnet-peers`. Built for
+  # the SMS phone (cn-sms-service/phone): these series keep answering while the
+  # phone itself cannot be scraped, which is exactly when they matter.
+  tailnet-peer-exporter:
+    image: docker:cli
+    network_mode: "service:ts-infra"
+    environment:
+      - NODES=oneplus-7t
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - "./tailnet/tailnet-peer-exporter/exporter.sh:/exporter.sh:ro"
+    command: sh /exporter.sh
+    depends_on:
+      - ts-infra
+      - headscale
+    restart: unless-stopped
+
   # SMS archive (cn-sms-service, cloned as sibling /opt/cn-sms-service and
   # built locally -- watchtower can't pull it, hence the exclude label).
   # Receives SMSGate-for-Android webhooks from the phone on
@@ -540,7 +559,7 @@ services:
     command: >
       sh -c '
         until apk add --no-cache docker-cli-compose >/dev/null 2>&1; do echo "[watchdog] waiting for network to install docker-cli-compose"; sleep 5; done;
-        DEPS="traefik-lab consul coredns alertmanager prometheus grafana loki promtail node-exporter portainer glance blackbox-exporter snmp-exporter outpost-lab devbox-exporter sms-archive sms-offsite";
+        DEPS="traefik-lab consul coredns alertmanager prometheus grafana loki promtail node-exporter portainer glance blackbox-exporter snmp-exporter outpost-lab devbox-exporter tailnet-peer-exporter sms-archive sms-offsite";
         ACTION_THRESHOLD=3;
         ACTION_COUNT=0;
         echo "[watchdog] ready, polling dependents every 10s ($$DEPS), drift threshold $$ACTION_THRESHOLD polls";

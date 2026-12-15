@@ -279,6 +279,12 @@ pages:
               - title: SMS Archive
                 url: https://sms.lab.gn.al
                 check-url: https://smsgw.lab.gn.al/healthz
+              # The phone behind the archive (cn-sms-service/phone): its exporter's
+              # /healthz on the tailnet address, so this goes red when the phone
+              # falls off the tailnet. The link opens the archive it feeds.
+              - title: SMS phone
+                url: https://sms.lab.gn.al
+                check-url: http://oneplus-7t.ts.gn.al:9108/healthz
               # cn-fitness — SparkyFitness frontend nginx returns 200 at /
               # (serves the React SPA shell unauth). The matching alert is
               # TailnetIngressProbeFailed on blackbox-tailnet-http; this

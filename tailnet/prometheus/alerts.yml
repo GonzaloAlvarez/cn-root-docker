@@ -12,8 +12,10 @@ groups:
 
       # stack="cn-gitlab" is excluded: its federated `up` series flap while
       # GitLab restarts or upgrades; the cn-gitlab group watches them.
+      # stack="cn-phone" is excluded: the SMS phone sits on a home Wi-Fi far away
+      # and blips; the cn-phone group judges it with slower, VPS-side rules.
       - alert: PrometheusTargetDown
-        expr: up{job!="raidnas-snmp",stack!="cn-gitlab"} == 0
+        expr: up{job!="raidnas-snmp",stack!~"cn-gitlab|cn-phone"} == 0
         for: 2m
         labels:
           severity: critical
@@ -679,3 +681,106 @@ groups:
         annotations:
           summary: "cn-alerts: newer {{ $labels.component }} release ({{ $labels.latest }} > pinned {{ $labels.current }})"
           description: "The pinned {{ $labels.component }} image is behind upstream. Bump deliberately per cn-alerts/README.md (dump first for Keep; scripts/smoke.sh after)."
+
+  # The SMS phone (OnePlus 7T, cn-sms-service/phone). Runbook with the ways in
+  # and the repairs: cn-sms-service/phone/README.md. The phone-side series come
+  # from job `phone`; the tailnet_* series from the VPS-side tailnet-peer-exporter,
+  # which is what still answers when the phone is gone.
+  - name: cn-phone
+    rules:
+      - alert: PhoneOffTailnet
+        expr: tailnet_peer_ping_success{node="oneplus-7t"} == 0
+        for: 10m
+        labels: { severity: critical, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "SMS phone unreachable over the tailnet for 10 minutes"
+          description: "The VPS cannot ping oneplus-7t over the tailnet, so SMS webhooks are not arriving. The phone's watchdog retries the VPN by itself. If this persists, go in through the second door: from klaus, `ssh phone-oob` (ssh to the phone through hs.gn.al, port 28022 on the VPS loopback), then `phone-status` and the README's 'Tailscale is down' section. If the door is closed too (`ss -tln | grep 28022` on the VPS shows nothing), the phone has no internet or no power: that needs someone on site."
+      - alert: PhoneExporterDown
+        expr: up{job="phone"} == 0 and on() tailnet_peer_ping_success{node="oneplus-7t"} == 1
+        for: 15m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "SMS phone is on the tailnet but its exporter does not answer"
+          description: "oneplus-7t answers tailnet pings yet :9108 cannot be scraped. On the phone: `sv status cn-phone-exporter` and its log under $PREFIX/var/log/sv/cn-phone-exporter/."
+      - alert: PhoneSmsGatewayDown
+        expr: phone_service_up{service="smsgate"} == 0
+        for: 10m
+        labels: { severity: critical, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "SMSGate on the phone is not answering its local API"
+          description: "The watchdog's check of http://127.0.0.1:8080/health on the phone has failed for 10 minutes; incoming SMS are not being forwarded. In enforce mode the watchdog relaunches the app (needs adb armed). By hand: `phone-adb shell monkey -p me.capcom.smsgateway -c android.intent.category.LAUNCHER 1`."
+      - alert: PhoneVncDown
+        expr: phone_service_up{service="vnc"} == 0
+        for: 20m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "droidVNC-NG on the phone is not serving its web client"
+          description: "The watchdog's request for the noVNC page has failed for 20 minutes. `phone-vnc restart` on the phone starts the server through the app's intent interface. Never probe ports 5800/5900 with a connect-and-drop check: the app's server goes silent after one."
+      - alert: PhoneVncInputOff
+        expr: phone_service_up{service="vnc_input"} == 0
+        for: 15m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "droidVNC-NG's accessibility service is switched off"
+          description: "Without it VNC shows nothing and takes no input. Android switches it off when the app is force-stopped. The watchdog re-enables it through adb in enforce mode."
+      - alert: PhoneOnBattery
+        expr: phone_battery_plugged == 0
+        for: 15m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "SMS phone is running on battery ({{ $value }} = unplugged)"
+          description: "The phone has been off its charger for 15 minutes: a power cut or a pulled cable at the remote site. Level is on the Phone dashboard."
+      - alert: PhoneBatteryLow
+        expr: phone_battery_level_percent < 30
+        for: 5m
+        labels: { severity: critical, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "SMS phone battery at {{ $value }}%"
+          description: "Below 30% and not recovering. Once it powers off, someone on site has to start it."
+      - alert: PhoneAdbUnarmed
+        expr: phone_service_up{service="adb"} == 0
+        for: 30m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "adb on the phone is not armed (remote settings and taps unavailable)"
+          description: "After a reboot Android switches Wireless debugging off. Open VNC, Settings, Developer options, Wireless debugging: on. The watchdog then re-arms adb on 127.0.0.1:5555 by itself (`phone-adb-rearm`). ssh, the tunnel, Tailscale and SMS do not depend on adb."
+      - alert: PhoneTunnelDown
+        expr: phone_service_up{service="tunnel"} == 0
+        for: 30m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "The phone's second door (ssh tunnel to the VPS) is closed"
+          description: "cn-phone-tunnel is not running on the phone. It is the only way in when Tailscale is down, so fix it while the tailnet path still works: `sv status cn-phone-tunnel` and its log on the phone."
+      - alert: PhoneRebooted
+        expr: changes(phone_boot_time_seconds[30m]) > 0
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "SMS phone rebooted"
+          description: "The boot time changed. Check on the Phone dashboard that the tailnet, SMSGate, VNC and the tunnel came back; adb needs Wireless debugging switched on again (see PhoneAdbUnarmed)."
+      - alert: PhoneTailscaleNotAlwaysOn
+        expr: phone_tailscale_always_on == 0
+        for: 1h
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "Always-on VPN is not set to Tailscale on the phone"
+          description: "Without it Android does not restart the VPN after a Play Store update of Tailscale, which is how the phone was off the tailnet for 68 days in 2026. Set it in Settings, VPN, Tailscale (gear), Always-on VPN."
+      - alert: PhoneWatchdogStale
+        expr: (time() - phone_watchdog_last_run_timestamp_seconds) > 600
+        for: 5m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "The phone's watchdog has not run for {{ $value | humanizeDuration }}"
+          description: "The exporter answers but cn-phone-watchdog has stopped reporting, so nothing would repair Tailscale or VNC. `sv status cn-phone-watchdog` on the phone."
+      - alert: PhoneWatchdogRepairLoop
+        expr: sum by (target) (increase(phone_watchdog_repairs_total{result!="observed"}[2h])) >= 4
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "The phone's watchdog keeps repairing {{ $labels.target }}"
+          description: "Four or more repairs of {{ $labels.target }} in two hours: the repair is not holding. The watchdog's log is on the Phone dashboard (Events) and in ~/.local/state/cn-phone/events.log."
+      - alert: PhoneWatchdogObserveOnly
+        expr: phone_watchdog_enforcing == 0
+        for: 72h
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "The phone's watchdog has been in observe-only mode for three days"
+          description: "It logs what it would repair and repairs nothing. Switch it on with `~/cn-sms-service/phone/setup.sh --mode enforce` once the soak looks clean."

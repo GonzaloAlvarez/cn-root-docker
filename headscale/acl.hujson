@@ -66,6 +66,11 @@
     // also macOS Screen Sharing, and that must stay closed between the Macs.
     // The VNC server's own password is the credential.
     { "action": "accept", "src": ["gonzaloab@gmail.com"], "dst": ["oneplus7t:5800,5900"] },
+    // The SMS phone's monitoring (cn-sms-service/phone). Two single-port rules:
+    // the VPS Prometheus scrapes the phone's exporter, and the phone's watchdog
+    // pushes its event log to the VPS Loki (the same door tag:svc sidecars use).
+    { "action": "accept", "src": ["tag:infra"], "dst": ["oneplus7t:9108"] },
+    { "action": "accept", "src": ["oneplus7t"], "dst": ["tag:infra:3100"] },
 
     // When a tailnet client selects an exit node from tag:exit, the exit-node
     // itself originates the outbound connection on behalf of the requester.
