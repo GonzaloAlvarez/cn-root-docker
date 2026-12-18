@@ -745,12 +745,19 @@ groups:
           summary: "adb on the phone is not armed (remote settings and taps unavailable)"
           description: "After a reboot Android switches Wireless debugging off. Open VNC, Settings, Developer options, Wireless debugging: on. The watchdog then re-arms adb on 127.0.0.1:5555 by itself (`phone-adb-rearm`). ssh, the tunnel, Tailscale and SMS do not depend on adb."
       - alert: PhoneTunnelDown
-        expr: phone_service_up{service="tunnel"} == 0
+        expr: phone_service_up{service="tunnel"} == 0 unless on() phone_service_up{service="supervisor"} == 0
         for: 30m
         labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
         annotations:
           summary: "The phone's second door (ssh tunnel to the VPS) is closed"
-          description: "cn-phone-tunnel is not running on the phone. It is the only way in when Tailscale is down, so fix it while the tailnet path still works: `sv status cn-phone-tunnel` and its log on the phone."
+          description: "cn-phone-tunnel is not running on the phone although runit supervises it. It is the only way in when Tailscale is down, so fix it while the tailnet path still works: `sv status cn-phone-tunnel` and `tail $PREFIX/var/log/sv/cn-phone-tunnel/current` on the phone. A refused key means the VPS side changed (`sudo phone-tunnel/sshd/install.sh --check`)."
+      - alert: PhoneSupervisionLost
+        expr: phone_service_up{service="supervisor"} == 0
+        for: 45m
+        labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
+        annotations:
+          summary: "runit on the phone is gone: its services are no longer restarted"
+          description: "runsvdir or a runsv is missing on the phone, or a service runs outside them, and the job that Android runs once in every 15-minute period (two runs are at most 30 minutes apart) has not put it right. OxygenOS's cleaner kills Termux processes that lost their parent, every night at 02:10 phone time, and nothing restarts what dies after that: sshd, the tunnel, the exporter and the watchdog. Act the same day, while ssh still answers. From klaus: `ssh phone phone-supervise status`, then `ssh phone phone-supervise ensure` (the Termux app starts the tree again); its log is ~/.local/state/cn-phone/supervise.log."
       - alert: PhoneRebooted
         expr: changes(phone_boot_time_seconds[30m]) > 0
         labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
