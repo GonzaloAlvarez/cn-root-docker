@@ -757,7 +757,7 @@ groups:
         labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
         annotations:
           summary: "runit on the phone is gone: its services are no longer restarted"
-          description: "runsvdir or a runsv is missing on the phone, or a service runs outside them, and the job that Android runs once in every 15-minute period (two runs are at most 30 minutes apart) has not put it right. OxygenOS's cleaner kills Termux processes that lost their parent, every night at 02:10 phone time, and nothing restarts what dies after that: sshd, the tunnel, the exporter and the watchdog. Act the same day, while ssh still answers. From klaus: `ssh phone phone-supervise status`, then `ssh phone phone-supervise ensure` (the Termux app starts the tree again); its log is ~/.local/state/cn-phone/supervise.log."
+          description: "runsvdir or a runsv is missing on the phone, or a service runs outside them, and the job that Android runs once in every 15-minute period (two runs are at most 30 minutes apart) has not put it right. OxygenOS's cleaner kills Termux processes that have lost their parent (it did on 2026-12-18 at 02:10 phone time), and nothing restarts what dies after that: sshd, the tunnel, the exporter and the watchdog. Act the same day, while ssh still answers. From klaus: `ssh phone phone-supervise status`, then `ssh phone phone-supervise ensure` (the Termux app starts the tree again); its log is ~/.local/state/cn-phone/supervise.log."
       - alert: PhoneRebooted
         expr: changes(phone_boot_time_seconds[30m]) > 0
         labels: { severity: warning, host: oneplus-7t, stack: cn-phone }
